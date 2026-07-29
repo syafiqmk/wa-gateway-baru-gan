@@ -1,0 +1,581 @@
+{
+	"info": {
+		"_postman_id": "wa-gateway-syafiq",
+		"name": "WA Gateway Syafiq",
+		"description": "REST API Gateway WhatsApp menggunakan Hono + Baileys v6.\n\n## Autentikasi\n\nEndpoint bertanda 🔐 memerlukan API key. Kirim melalui:\n- **Query param:** `?key=YOUR_KEY`\n- **Header:** `key: YOUR_KEY`\n\n## Environment Variables\n\n- `baseUrl` — Base URL server (default: `http://localhost:5001`)\n- `apiKey` — API key untuk autentikasi\n- `sessionId` — ID session WhatsApp\n- `targetNumber` — Nomor tujuan (contoh: `6281234567890`)\n\n## Format Response\n\nSukses: `{ \"data\": { ... } }`\nError: `{ \"message\": \"...\" }`",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Session",
+			"description": "Endpoint manajemen session WhatsApp",
+			"item": [
+				{
+					"name": "Cek Koneksi Server",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Response body\", () => {",
+									"    const json = pm.response.json();",
+									"    pm.expect(json.data).to.be.true;",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/session/check-connection",
+							"host": ["{{baseUrl}}"],
+							"path": ["session", "check-connection"]
+						},
+						"description": "Health check server. Tidak memerlukan autentikasi.\n\nResponse: `{ \"data\": true }`"
+					},
+					"response": [
+						{
+							"name": "Sukses",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"data\": true\n}"
+						}
+					]
+				},
+				{
+					"name": "Daftar Semua Session 🔐",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Response data array\", () => {",
+									"    const json = pm.response.json();",
+									"    pm.expect(json.data).to.be.an('array');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "key", "value": "{{apiKey}}", "type": "text" }
+						],
+						"url": {
+							"raw": "{{baseUrl}}/session",
+							"host": ["{{baseUrl}}"],
+							"path": ["session"]
+						},
+						"description": "Mengembalikan daftar semua session WhatsApp beserta status koneksi.\n\nResponse:\n```json\n{\n  \"data\": [\n    {\n      \"id\": \"session1\",\n      \"connected\": true,\n      \"user\": {\n        \"id\": \"628xxx@s.whatsapp.net\",\n        \"name\": \"Nama User\"\n      }\n    }\n  ]\n}\n```"
+					},
+					"response": [
+						{
+							"name": "Sukses",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"data\": [\n    {\n      \"id\": \"{{sessionId}}\",\n      \"connected\": true,\n      \"user\": {\n        \"id\": \"6281234567890@s.whatsapp.net\",\n        \"name\": \"Nama User\"\n      }\n    }\n  ]\n}"
+						},
+						{
+							"name": "Unauthorized",
+							"status": "Unauthorized",
+							"code": 401,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"message\": \"Unauthorized\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Mulai Session — QR Code 🔐",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200 or 400\", () => pm.expect(pm.response.code).to.be.oneOf([200, 400]));",
+									"const json = pm.response.json();",
+									"if (json.qr) {",
+									"    pm.expect(json.qr).to.be.a('string');",
+									"    console.log('QR Code:', json.qr);",
+									"} else if (json.data) {",
+									"    pm.expect(json.data.message).to.eql('Connected');",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" },
+							{ "key": "key", "value": "{{apiKey}}", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"session\": \"{{sessionId}}\",\n  \"pairingCode\": false\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/session/start",
+							"host": ["{{baseUrl}}"],
+							"path": ["session", "start"]
+						},
+						"description": "Memulai session WhatsApp baru. Mengembalikan QR code string yang perlu di-scan.\n\n**Body:**\n| Field | Tipe | Wajib | Deskripsi |\n|-------|------|-------|-----------|\n| session | string | ✅ | ID unik session |\n| pairingCode | boolean | ❌ | `false` (default) untuk QR |\n\n**Response (QR):** `{ \"qr\": \"2@WXrcq...\" }`\n**Response (Connected):** `{ \"data\": { \"message\": \"Connected\" } }`"
+					},
+					"response": [
+						{
+							"name": "QR Code",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"qr\": \"2@WXrcqB1sGZxY...\"\n}"
+						},
+						{
+							"name": "Connected",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"data\": {\n    \"message\": \"Connected\"\n  }\n}"
+						},
+						{
+							"name": "Session sudah ada",
+							"status": "Bad Request",
+							"code": 400,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"message\": \"Session already exist\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Mulai Session — Pairing Code 🔐",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200\", () => pm.expect(pm.response.code).to.be.oneOf([200, 400]));",
+									"const json = pm.response.json();",
+									"if (json.pairingCode) {",
+									"    pm.expect(json.pairingCode).to.be.a('string');",
+									"    console.log('Pairing Code:', json.pairingCode);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" },
+							{ "key": "key", "value": "{{apiKey}}", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"session\": \"{{sessionId}}\",\n  \"pairingCode\": true,\n  \"phoneNumber\": \"{{targetNumber}}\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/session/start",
+							"host": ["{{baseUrl}}"],
+							"path": ["session", "start"]
+						},
+						"description": "Memulai session WhatsApp baru menggunakan pairing code.\n\n**Body:**\n| Field | Tipe | Wajib | Deskripsi |\n|-------|------|-------|-----------|\n| session | string | ✅ | ID unik session |\n| pairingCode | boolean | ✅ | `true` untuk pairing code |\n| phoneNumber | string | ✅ | Nomor HP untuk pairing |\n\n**Response:** `{ \"pairingCode\": \"ABCD1234\" }`\n\nMasukkan kode di WhatsApp: **Perangkat Tertaut → Tautkan dengan kode**"
+					},
+					"response": [
+						{
+							"name": "Pairing Code",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"pairingCode\": \"ABCD1234\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Mulai Session — Halaman QR HTML 🔐",
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "key", "value": "{{apiKey}}", "type": "text" }
+						],
+						"url": {
+							"raw": "{{baseUrl}}/session/start?session={{sessionId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["session", "start"],
+							"query": [
+								{ "key": "session", "value": "{{sessionId}}" }
+							]
+						},
+						"description": "Buka URL ini di browser untuk melihat QR code sebagai halaman HTML dengan gambar. Berguna untuk demo atau dashboard."
+					},
+					"response": []
+				},
+				{
+					"name": "Logout / Hapus Session 🔐",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Response success\", () => {",
+									"    const json = pm.response.json();",
+									"    pm.expect(json.data).to.eql('success');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" },
+							{ "key": "key", "value": "{{apiKey}}", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"session\": \"{{sessionId}}\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/session/logout",
+							"host": ["{{baseUrl}}"],
+							"path": ["session", "logout"]
+						},
+						"description": "Logout dan hapus session WhatsApp. Folder `sessions/{id}/` akan dihapus.\n\nMendukung query param:\n`GET /session/logout?session={{sessionId}}`"
+					},
+					"response": [
+						{
+							"name": "Sukses",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"data\": \"success\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Detail Session 🔐",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Response has user details\", () => {",
+									"    const json = pm.response.json();",
+									"    pm.expect(json.data).to.have.property('id');",
+									"    pm.expect(json.data).to.have.property('name');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "key", "value": "{{apiKey}}", "type": "text" }
+						],
+						"url": {
+							"raw": "{{baseUrl}}/session/details?session={{sessionId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["session", "details"],
+							"query": [
+								{ "key": "session", "value": "{{sessionId}}" }
+							]
+						},
+						"description": "Mengembalikan detail user WhatsApp untuk session tertentu.\n\nResponse:\n```json\n{\n  \"data\": {\n    \"id\": \"628xxx@s.whatsapp.net\",\n    \"name\": \"Nama User\"\n  }\n}\n```"
+					},
+					"response": [
+						{
+							"name": "Sukses",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"data\": {\n    \"id\": \"6281234567890@s.whatsapp.net\",\n    \"name\": \"Nama User\"\n  }\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Message",
+			"description": "Endpoint pengiriman pesan WhatsApp",
+			"item": [
+				{
+					"name": "Kirim Pesan Teks (POST) 🔐",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Response has data\", () => {",
+									"    const json = pm.response.json();",
+									"    pm.expect(json.data).to.exist;",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" },
+							{ "key": "key", "value": "{{apiKey}}", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"session\": \"{{sessionId}}\",\n  \"to\": \"{{targetNumber}}\",\n  \"text\": \"Halo, ini pesan dari WA Gateway v5!\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/message/send-text",
+							"host": ["{{baseUrl}}"],
+							"path": ["message", "send-text"]
+						},
+						"description": "Mengirim pesan teks ke nomor WhatsApp.\n\n**Body:**\n| Field | Tipe | Wajib | Deskripsi |\n|-------|------|-------|-----------|\n| session | string | ✅ | ID session |\n| to | string | ✅ | Nomor tujuan (dengan/tanpa @s.whatsapp.net) |\n| text | string | ✅ | Isi pesan |\n\n**Response:** Detail pesan dari Baileys (key, message, dll)"
+					},
+					"response": [
+						{
+							"name": "Sukses",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"data\": {\n    \"key\": {\n      \"remoteJid\": \"6281234567890@s.whatsapp.net\",\n      \"fromMe\": true,\n      \"id\": \"BAE5...\"\n    },\n    \"message\": {\n      \"extendedTextMessage\": { \"text\": \"Halo, ini pesan dari WA Gateway v5!\" }\n    }\n  }\n}"
+						}
+					]
+				},
+				{
+					"name": "Kirim Pesan Teks (GET) 🔐",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "key", "value": "{{apiKey}}", "type": "text" }
+						],
+						"url": {
+							"raw": "{{baseUrl}}/message/send-text?session={{sessionId}}&to={{targetNumber}}&text=Halo%20dari%20query%20param",
+							"host": ["{{baseUrl}}"],
+							"path": ["message", "send-text"],
+							"query": [
+								{ "key": "session", "value": "{{sessionId}}" },
+								{ "key": "to", "value": "{{targetNumber}}" },
+								{ "key": "text", "value": "Halo dari query param" }
+							]
+						},
+						"description": "Mengirim pesan teks via query parameter. Cocok untuk integrasi sederhana."
+					},
+					"response": []
+				},
+				{
+					"name": "Kirim Gambar 🔐",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Response has data\", () => {",
+									"    const json = pm.response.json();",
+									"    pm.expect(json.data).to.exist;",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" },
+							{ "key": "key", "value": "{{apiKey}}", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"session\": \"{{sessionId}}\",\n  \"to\": \"{{targetNumber}}\",\n  \"text\": \"Ini caption gambar\",\n  \"image_url\": \"https://picsum.photos/400\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/message/send-image",
+							"host": ["{{baseUrl}}"],
+							"path": ["message", "send-image"]
+						},
+						"description": "Mengirim gambar dengan caption.\n\n**Body:**\n| Field | Tipe | Wajib | Deskripsi |\n|-------|------|-------|-----------|\n| session | string | ✅ | ID session |\n| to | string | ✅ | Nomor tujuan |\n| text | string | ✅ | Caption gambar |\n| image_url | string | ✅ | URL gambar publik (jpg, png, gif, dll) |"
+					},
+					"response": [
+						{
+							"name": "Sukses",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"data\": {\n    \"key\": {\n      \"remoteJid\": \"6281234567890@s.whatsapp.net\",\n      \"fromMe\": true,\n      \"id\": \"BAE5...\"\n    }\n  }\n}"
+						}
+					]
+				},
+				{
+					"name": "Kirim Dokumen 🔐",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Response has data\", () => {",
+									"    const json = pm.response.json();",
+									"    pm.expect(json.data).to.exist;",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" },
+							{ "key": "key", "value": "{{apiKey}}", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"session\": \"{{sessionId}}\",\n  \"to\": \"{{targetNumber}}\",\n  \"text\": \"Ini caption dokumen\",\n  \"document_url\": \"https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf\",\n  \"document_name\": \"Dokumen Penting.pdf\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/message/send-document",
+							"host": ["{{baseUrl}}"],
+							"path": ["message", "send-document"]
+						},
+						"description": "Mengirim dokumen (PDF, DOC, XLS, dll).\n\n**Body:**\n| Field | Tipe | Wajib | Deskripsi |\n|-------|------|-------|-----------|\n| session | string | ✅ | ID session |\n| to | string | ✅ | Nomor tujuan |\n| text | string | ✅ | Caption dokumen |\n| document_url | string | ✅ | URL dokumen publik |\n| document_name | string | ✅ | Nama file yang tampil di WhatsApp |"
+					},
+					"response": [
+						{
+							"name": "Sukses",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"data\": {\n    \"key\": {\n      \"remoteJid\": \"6281234567890@s.whatsapp.net\",\n      \"fromMe\": true,\n      \"id\": \"BAE5...\"\n    }\n  }\n}"
+						}
+					]
+				},
+				{
+					"name": "Cek Nomor WhatsApp 🔐",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Response boolean\", () => {",
+									"    const json = pm.response.json();",
+									"    pm.expect(json.data).to.be.a('boolean');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "key", "value": "{{apiKey}}", "type": "text" }
+						],
+						"url": {
+							"raw": "{{baseUrl}}/message/check-number?session={{sessionId}}&number={{targetNumber}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["message", "check-number"],
+							"query": [
+								{ "key": "session", "value": "{{sessionId}}" },
+								{ "key": "number", "value": "{{targetNumber}}" }
+							]
+						},
+						"description": "Mengecek apakah nomor telepon terdaftar di WhatsApp.\n\n**Query:**\n| Param | Deskripsi |\n|-------|-----------|\n| session | ID session |\n| number | Nomor yang dicek |\n\n**Response:**\n- `true` — Nomor terdaftar di WhatsApp\n- `false` — Nomor tidak terdaftar"
+					},
+					"response": [
+						{
+							"name": "Terdaftar",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"data\": true\n}"
+						},
+						{
+							"name": "Tidak Terdaftar",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{ "key": "Content-Type", "value": "application/json" }
+							],
+							"body": "{\n  \"data\": false\n}"
+						}
+					]
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:5001",
+			"type": "string"
+		},
+		{
+			"key": "apiKey",
+			"value": "rahasiakamu",
+			"type": "string"
+		},
+		{
+			"key": "sessionId",
+			"value": "mysession",
+			"type": "string"
+		},
+		{
+			"key": "targetNumber",
+			"value": "6281234567890",
+			"type": "string"
+		}
+	]
+}
