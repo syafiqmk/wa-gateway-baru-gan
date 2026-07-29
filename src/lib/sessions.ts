@@ -6,7 +6,6 @@ import {
   Browsers,
   type WASocket,
   type ConnectionState,
-  fetchLatestWaWebVersion,
 } from "@whiskeysockets/baileys";
 import { readdirSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -43,6 +42,28 @@ let onConnectedCallback: ConnectionCallback | null = null;
 
 function getAuthDir(sessionId: string): string {
   return join(SESSIONS_DIR, sessionId);
+}
+
+async function resolveVersion(): Promise<[number, number, number]> {
+  // manual override via env
+  if (process.env.WA_VERSION) {
+    const parts = process.env.WA_VERSION.split(".").map(Number);
+    if (parts.length === 3 && parts.every((n) => !isNaN(n))) {
+      return parts as [number, number, number];
+    }
+  }
+
+  try {
+    const { version } = await fetchLatestBaileysVersion();
+    if (version && version.length === 3) {
+      return version as [number, number, number];
+    }
+  } catch {
+    console.warn("Failed to fetch latest Baileys version, using fallback");
+  }
+
+  // hardcoded fallback — known working version
+  return [2, 3000, 1044015310];
 }
 
 /** Walk existing session folders and return list of IDs that have creds */
@@ -100,7 +121,7 @@ export async function startSession(
   const { state, saveCreds } = await useMultiFileAuthState(authDir);
   sessionAuthStates.set(sessionId, { state, saveCreds });
 
-  const { version } = await fetchLatestWaWebVersion();
+  const version = await resolveVersion();
 
   const sock = makeWASocket({
     version,
@@ -186,7 +207,8 @@ export async function deleteSession(sessionId: string): Promise<void> {
   const sock = sessions.get(sessionId);
   if (sock) {
     try {
-      sock.ev.removeAllListeners();
+      sock.ev.removeAllListeners("connection.update");
+      sock.ev.removeAllListeners("creds.update");
       await sock.logout();
     } catch {
       // ignore logout errors
