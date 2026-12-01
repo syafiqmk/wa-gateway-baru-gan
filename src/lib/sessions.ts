@@ -2,6 +2,7 @@ import {
   makeWASocket,
   useMultiFileAuthState,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   DisconnectReason,
   Browsers,
   type WASocket,
@@ -54,7 +55,8 @@ async function resolveVersion(): Promise<[number, number, number]> {
   }
 
   try {
-    const { version } = await fetchLatestBaileysVersion();
+    // const { version } = await fetchLatestBaileysVersion();
+    const { version } = await fetchLatestWaWebVersion();
     if (version && version.length === 3) {
       return version as [number, number, number];
     }
