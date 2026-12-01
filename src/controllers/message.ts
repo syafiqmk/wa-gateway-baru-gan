@@ -19,24 +19,31 @@ export const createMessageController = () => {
     number: z.string(),
   });
 
+  /** Resolve a connected socket or fail with the documented error */
+  const requireSession = (sessionId: string) => {
+    if (!sessions.isSessionConnected(sessionId)) {
+      throw new HTTPException(400, {
+        message: "Session does not exist",
+      });
+    }
+
+    // isSessionConnected guarantees the socket exists
+    return sessions.getSession(sessionId)!;
+  };
+
+  const toJid = (to: string) =>
+    to.includes("@s.whatsapp.net") ? to : `${to}@s.whatsapp.net`;
+
   app.post(
     "/send-text",
     createKeyMiddleware(),
     customValidator("json", sendMessageSchema),
     async (c) => {
       const payload = c.req.valid("json");
-      const sock = sessions.getSession(payload.session);
-      if (!sock?.user) {
-        throw new HTTPException(400, {
-          message: "Session does not exist",
-        });
-      }
+      const sock = requireSession(payload.session);
 
-      const jid = payload.to.includes("@s.whatsapp.net")
-        ? payload.to
-        : `${payload.to}@s.whatsapp.net`;
-
-      const response = await sock.sendMessage(jid, { text: payload.text });
+      const response = await sock.sendMessage(toJid(payload.to), { text: payload.text });
+      if (response) sessions.cacheSentMessage(payload.session, response);
 
       return c.json({ data: response });
     }
@@ -48,18 +55,10 @@ export const createMessageController = () => {
     customValidator("query", sendMessageSchema),
     async (c) => {
       const payload = c.req.valid("query");
-      const sock = sessions.getSession(payload.session);
-      if (!sock?.user) {
-        throw new HTTPException(400, {
-          message: "Session does not exist",
-        });
-      }
+      const sock = requireSession(payload.session);
 
-      const jid = payload.to.includes("@s.whatsapp.net")
-        ? payload.to
-        : `${payload.to}@s.whatsapp.net`;
-
-      const response = await sock.sendMessage(jid, { text: payload.text });
+      const response = await sock.sendMessage(toJid(payload.to), { text: payload.text });
+      if (response) sessions.cacheSentMessage(payload.session, response);
 
       return c.json({ data: response });
     }
@@ -78,21 +77,13 @@ export const createMessageController = () => {
     ),
     async (c) => {
       const payload = c.req.valid("json");
-      const sock = sessions.getSession(payload.session);
-      if (!sock?.user) {
-        throw new HTTPException(400, {
-          message: "Session does not exist",
-        });
-      }
+      const sock = requireSession(payload.session);
 
-      const jid = payload.to.includes("@s.whatsapp.net")
-        ? payload.to
-        : `${payload.to}@s.whatsapp.net`;
-
-      const response = await sock.sendMessage(jid, {
+      const response = await sock.sendMessage(toJid(payload.to), {
         image: { url: payload.image_url },
         caption: payload.text,
       });
+      if (response) sessions.cacheSentMessage(payload.session, response);
 
       return c.json({ data: response });
     }
@@ -112,23 +103,15 @@ export const createMessageController = () => {
     ),
     async (c) => {
       const payload = c.req.valid("json");
-      const sock = sessions.getSession(payload.session);
-      if (!sock?.user) {
-        throw new HTTPException(400, {
-          message: "Session does not exist",
-        });
-      }
+      const sock = requireSession(payload.session);
 
-      const jid = payload.to.includes("@s.whatsapp.net")
-        ? payload.to
-        : `${payload.to}@s.whatsapp.net`;
-
-      const response = await sock.sendMessage(jid, {
+      const response = await sock.sendMessage(toJid(payload.to), {
         document: { url: payload.document_url },
         mimetype: "application/octet-stream",
         fileName: payload.document_name,
         caption: payload.text,
       });
+      if (response) sessions.cacheSentMessage(payload.session, response);
 
       return c.json({ data: response });
     }
@@ -140,18 +123,9 @@ export const createMessageController = () => {
     customValidator("query", checkNumberSchema),
     async (c) => {
       const payload = c.req.valid("query");
-      const sock = sessions.getSession(payload.session);
-      if (!sock?.user) {
-        throw new HTTPException(400, {
-          message: "Session does not exist",
-        });
-      }
+      const sock = requireSession(payload.session);
 
-      const jid = payload.number.includes("@s.whatsapp.net")
-        ? payload.number
-        : `${payload.number}@s.whatsapp.net`;
-
-      const results = await sock.onWhatsApp(jid);
+      const results = await sock.onWhatsApp(toJid(payload.number));
       const exists = results?.[0]?.exists ?? false;
 
       return c.json({

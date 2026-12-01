@@ -1,7 +1,7 @@
 import type { Context, Env, Input, MiddlewareHandler, ValidationTargets } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
-import type { z, ZodError, ZodSchema } from "zod";
+import type { z, ZodError, ZodType } from "zod";
 
 type Hook<T, E extends Env, P extends string, O = {}> = (
   result:
@@ -15,8 +15,38 @@ type Hook<T, E extends Env, P extends string, O = {}> = (
 
 type HasUndefined<T> = undefined extends T ? true : false;
 
+/**
+ * Zod 4 rewrote its default messages ("Invalid input: expected string, received undefined"),
+ * and no longer exposes the received value on the issue. Keep the previous API wording by
+ * looking the value up in the raw payload.
+ */
+function formatIssueMessage(issue: z.core.$ZodIssue | undefined, value: unknown): string {
+  if (!issue) return "Invalid input";
+
+  if (issue.code === "invalid_type") {
+    const expected = (issue as { expected?: string }).expected ?? "value";
+    const received = issue.path.reduce<unknown>(
+      (acc, key) =>
+        acc === null || acc === undefined || typeof acc !== "object"
+          ? undefined
+          : (acc as Record<string | number, unknown>)[key as string | number],
+      value
+    );
+
+    // Zod 3 reported a bare "Required" for missing keys; keep that wording.
+    if (received === undefined) return "Required";
+
+    const receivedType =
+      received === null ? "null" : Array.isArray(received) ? "array" : typeof received;
+
+    return `Expected ${expected}, received ${receivedType}`;
+  }
+
+  return issue.message;
+}
+
 export const customValidator = <
-  T extends ZodSchema,
+  T extends ZodType,
   Target extends keyof ValidationTargets,
   E extends Env,
   P extends string,
@@ -64,8 +94,9 @@ export const customValidator = <
     }
 
     if (!result.success) {
+      const issue = result.error.issues[0];
       throw new HTTPException(400, {
-        message: `${result.error.errors[0]?.message} field '${result.error.errors[0]?.path}' on ${target}`,
+        message: `${formatIssueMessage(issue, value)} field '${issue?.path.join(".")}' on ${target}`,
       });
     }
 

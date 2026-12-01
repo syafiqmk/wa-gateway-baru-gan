@@ -42,9 +42,9 @@ WA Gateway Syafiq adalah REST API gateway untuk WhatsApp yang memungkinkan Anda 
 | Komponen | Library |
 |----------|---------|
 | HTTP Framework | [Hono](https://hono.dev/) v4 |
-| Server Runtime | [@hono/node-server](https://www.npmjs.com/package/@hono/node-server) |
-| WhatsApp Library | [@whiskeysockets/baileys](https://github.com/WhiskeySockets/Baileys) v6 |
-| Validasi | [Zod](https://zod.dev/) v3 |
+| Server Runtime | [@hono/node-server](https://www.npmjs.com/package/@hono/node-server) v2 |
+| WhatsApp Library | [@whiskeysockets/baileys](https://github.com/WhiskeySockets/Baileys) v7 |
+| Validasi | [Zod](https://zod.dev/) v4 |
 | QR Code | [qrcode](https://www.npmjs.com/package/qrcode) |
 | Env Loader | [dotenv](https://www.npmjs.com/package/dotenv) |
 | TypeScript Runtime | [tsx](https://tsx.is/) |
@@ -82,7 +82,7 @@ new/
 
 ## Prasyarat
 
-- **Node.js** ≥ 18
+- **Node.js** ≥ 20
 - **npm** atau **pnpm**
 
 ---
@@ -141,6 +141,7 @@ npm run start
 | `NODE_ENV` | `DEVELOPMENT` \| `PRODUCTION` | `DEVELOPMENT` | Mode environment. `PRODUCTION` menyembunyikan detail error. |
 | `KEY` | `string` | `""` | API key untuk autentikasi. Kosongkan untuk nonaktifkan auth. |
 | `PORT` | `number` | `5001` | Port HTTP server. |
+| `WA_VERSION` | `string` | _(kosong)_ | Override versi WhatsApp Web, format `2.3000.1056633114`. Kosongkan agar versi terbaru diambil otomatis. |
 
 ---
 
@@ -581,9 +582,29 @@ Setiap session WhatsApp disimpan di folder `sessions/{sessionId}/` dalam bentuk 
 4. **`deleteSession(id)`** — Logout dan hapus folder session
 5. **`loadSavedSessions()`** — Saat server start, scan folder `sessions/` dan koneksi ulang session yang tersimpan
 
+### Reconnect Otomatis
+
+Koneksi yang terputus (mis. `408 connectionLost`, `515 restartRequired` setelah pairing, `428 connectionClosed`) akan dicoba ulang otomatis dengan backoff eksponensial (1s → 30s, maksimal 10 percobaan).
+
+Kode status yang **tidak** di-reconnect:
+
+| Status | Perilaku |
+|--------|----------|
+| `401 loggedOut` | Kredensial tidak berlaku lagi. Session dihapus dari memori dan ditandai basi; panggil `/session/start` untuk pairing ulang (folder kredensial lama dibersihkan otomatis) |
+| `440 connectionReplaced` | Ada proses/perangkat lain yang mengambil alih session; reconnect hanya akan saling rebut |
+| QR kedaluwarsa tanpa penunggu | Socket dihentikan, bukan di-reconnect berulang |
+
 ### Auto-restore
 
 Saat server restart, semua session yang pernah terkoneksi akan otomatis tersambung kembali tanpa perlu scan QR ulang. Kredensial disimpan di `sessions/{id}/creds.json`.
+
+Jika kredensial ternyata sudah tidak berlaku, restore hanya mencatat peringatan dan **tidak menghapus** kredensial. Pairing ulang baru dilakukan saat Anda memanggil `/session/start`.
+
+### Pairing Code
+
+`requestPairingCode()` hanya bisa dipanggil setelah handshake noise selesai. Karena itu kode pairing diminta pada event QR pertama, bukan langsung setelah socket dibuat. Jika permintaan kode gagal, endpoint otomatis fallback ke QR.
+
+Bila nomor sudah menerima kode tetapi belum dikonfirmasi, permintaan `/session/start` berikutnya mengembalikan kode yang sama agar tidak menimpa kode yang sedang diketik di HP.
 
 ### Backup Session
 
@@ -648,3 +669,4 @@ Semua error dikembalikan sebagai JSON:
 4. **Pairing code hanya tersedia** untuk nomor yang sudah memiliki akun WhatsApp. Jika pairing code gagal, server akan fallback ke QR code.
 5. **Rate limiting** tidak diterapkan secara bawaan. Untuk production, gunakan reverse proxy (Nginx/Caddy) atau middleware Hono tambahan.
 6. Baileys menggunakan protokol WhatsApp Web. Pastikan koneksi internet stabil. Koneksi akan otomatis reconnect jika terputus (kecuali logout / akun dikeluarkan).
+7. **Node.js ≥ 20** wajib — Baileys v7 dan `@hono/node-server` v2 tidak mendukung Node.js di bawah 20. Versi `@whiskeysockets/baileys` yang dipakai adalah `7.0.0-rc14` (tag `latest` di npm; v6 tersedia di tag `legacy`).

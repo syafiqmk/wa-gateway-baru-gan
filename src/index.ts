@@ -30,6 +30,10 @@ app.route("/message", createMessageController());
 
 const port = env.PORT;
 
+sessions.onConnected((sessionId) => {
+  console.log(`session: '${sessionId}' connected`);
+});
+
 serve(
   {
     fetch: app.fetch,
@@ -39,9 +43,5 @@ serve(
     console.log(`Server is running on http://localhost:${info.port}`);
   }
 );
-
-sessions.onConnected((sessionId) => {
-  console.log(`session: '${sessionId}' connected`);
-});
 
 sessions.loadSavedSessions();

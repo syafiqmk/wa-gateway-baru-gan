@@ -28,8 +28,7 @@ export const createSessionController = () => {
     async (c) => {
       const payload = c.req.valid("json");
 
-      const isExist = sessions.getSession(payload.session);
-      if (isExist?.user) {
+      if (sessions.isSessionConnected(payload.session)) {
         throw new HTTPException(400, {
           message: "Session already exist",
         });
@@ -61,8 +60,7 @@ export const createSessionController = () => {
     async (c) => {
       const payload = c.req.valid("query");
 
-      const isExist = sessions.getSession(payload.session);
-      if (isExist?.user) {
+      if (sessions.isSessionConnected(payload.session)) {
         throw new HTTPException(400, {
           message: "Session already exist",
         });
@@ -111,8 +109,7 @@ export const createSessionController = () => {
     async (c) => {
       const payload = c.req.valid("query");
 
-      const isExist = sessions.getSession(payload.session);
-      if (!isExist?.user) {
+      if (!sessions.isSessionConnected(payload.session)) {
         throw new HTTPException(400, {
           message: "Session does not exist",
         });
